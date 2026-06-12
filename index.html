@@ -1,434 +1,513 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <!-- Prevents zoom on double-tap / input focus on Android -->
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="theme-color" content="#0f3460"/>
+<link rel="manifest" href="manifest.json"/>
+<title>Calculator</title>
+<script src="https://unpkg.com/mathjs@12/lib/browser/math.js"></script>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0d1b2e;-webkit-user-select:none;user-select:none}
+body{font-family:'Segoe UI',system-ui,sans-serif;display:flex;justify-content:center}
+.app{display:flex;flex-direction:column;width:100%;max-width:420px;height:100dvh}
 
-  <!-- PWA / Android home-screen -->
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Calculator" />
-  <meta name="theme-color" content="#0f3460" />
-  <link rel="manifest" href="manifest.json" />
-  <link rel="icon" href="icon-192.svg" />
+/* Tab bar */
+.tabs{display:flex;background:#0a1628;border-bottom:1px solid #1a3352;flex-shrink:0}
+.tab{flex:1;padding:11px 2px 9px;text-align:center;font-size:11px;font-weight:700;color:#3a6a9a;letter-spacing:.6px;cursor:pointer;border-bottom:3px solid transparent;transition:color .15s,border-color .15s}
+.tab.on{color:#7dd3fc;border-bottom-color:#3b82f6}
 
-  <title>Calculator</title>
+/* Content area */
+.page{flex:1;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column}
 
-  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+/* Shared calc layout */
+.cw{display:flex;flex-direction:column;padding:12px 12px 18px;gap:9px;flex:1}
 
-  <style>
-    *, *::before, *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      /* Kill 300ms tap delay on Android */
-      touch-action: manipulation;
-      -webkit-tap-highlight-color: transparent;
-    }
+/* Display */
+.dsp{background:#0f3460;border-radius:18px;padding:12px 16px 14px;display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-end;gap:2px;min-height:96px;flex-shrink:0}
+.dsp .hs{color:rgba(255,255,255,.28);font-size:11px;min-height:14px;text-align:right;word-break:break-all}
+.dsp .ex{color:rgba(255,255,255,.5);font-size:13px;min-height:17px;text-align:right;word-break:break-all}
+.dsp .vl{color:#e2e8f0;font-size:44px;font-weight:300;text-align:right;word-break:break-all;line-height:1.1}
+.dsp .vl.md{font-size:34px}.dsp .vl.sm{font-size:26px}.dsp .vl.xs{font-size:20px}
 
-    html, body {
-      height: 100%;
-      overflow: hidden;
-      background: #1a1a2e;
-    }
+/* Button grids */
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;flex-shrink:0}
+.g6{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;flex-shrink:0}
+.w2{grid-column:span 2}
 
-    body {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      /* Prevent text selection on long-press */
-      -webkit-user-select: none;
-      user-select: none;
-    }
+/* Buttons */
+button{border:none;border-radius:14px;font-size:18px;font-weight:500;cursor:pointer;outline:none;display:flex;align-items:center;justify-content:center;min-height:62px;transition:transform 80ms,filter 80ms}
+button:active{transform:scale(.91);filter:brightness(1.3)}
+.g6 button{min-height:50px;font-size:13px;border-radius:11px}
+.bn{background:#1e2d4a;color:#e2e8f0;box-shadow:0 3px 8px rgba(0,0,0,.3)}
+.bo{background:#0f3460;color:#7dd3fc;font-size:21px;box-shadow:0 3px 8px rgba(0,0,0,.3)}
+.bf{background:#1b3352;color:#93c5fd;font-size:15px;box-shadow:0 3px 8px rgba(0,0,0,.3)}
+.be{background:linear-gradient(145deg,#3b82f6,#1d4ed8);color:#fff;box-shadow:0 4px 14px rgba(59,130,246,.45)}
+.bc{background:#4c1d2b;color:#fca5a5;box-shadow:0 3px 8px rgba(0,0,0,.3)}
+.bd{background:#3b2a1a;color:#fcd34d;font-size:21px;box-shadow:0 3px 8px rgba(0,0,0,.3)}
+.bs{background:#0d2845;color:#67e8f9;font-size:13px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.bdg{background:#164e63;color:#22d3ee;font-size:12px;font-weight:700}
 
-    /* ── Layout shell ── */
-    .calculator {
-      background: #16213e;
-      border-radius: 28px;
-      padding: 20px 16px 24px;
-      box-shadow: 0 32px 80px rgba(0,0,0,0.6);
-      width: min(340px, 100vw);
-      /* Fill the full viewport height on small phones */
-      height: min(640px, 100dvh);
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
+/* Sci display */
+.sdsp{background:#0f3460;border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;flex-shrink:0}
+.sdsp .mode{color:#22d3ee;font-size:11px;font-weight:700;letter-spacing:.5px}
+.sdsp .sxp{background:#091f38;border-radius:10px;padding:8px 12px;color:#93c5fd;font-size:15px;min-height:38px;text-align:right;word-break:break-all}
+.sdsp .srs{color:#e2e8f0;font-size:32px;font-weight:300;text-align:right;word-break:break-all;min-height:42px;padding:2px 2px 0}
+.sdsp .srs.md{font-size:26px}.sdsp .srs.sm{font-size:20px}
 
-    /* ── Display ── */
-    .display {
-      flex: 1;
-      background: #0f3460;
-      border-radius: 20px;
-      padding: 18px 20px 14px;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      align-items: flex-end;
-      gap: 4px;
-      overflow: hidden;
-      min-height: 110px;
-      max-height: 160px;
-    }
+/* Converter */
+.cvw{padding:14px 12px 20px;display:flex;flex-direction:column;gap:12px}
+.ctabs{display:flex;gap:8px}
+.ctab{flex:1;padding:9px 4px;border:none;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;background:#1a2d46;color:#3a6a9a;transition:all .15s}
+.ctab.on{background:#0f3460;color:#7dd3fc}
+.ccard{background:#0f1e35;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.crow{display:flex;gap:8px;align-items:center}
+.cinp{flex:1;background:#1e2d4a;border:1px solid #2a4a6a;border-radius:10px;padding:10px 12px;color:#e2e8f0;font-size:18px;font-weight:300;outline:none;-webkit-user-select:text;user-select:text;touch-action:auto}
+.cinp:focus{border-color:#3b82f6}
+.csel{flex:1;background:#1e2d4a;border:1px solid #2a4a6a;border-radius:10px;padding:9px 8px;color:#7dd3fc;font-size:13px;outline:none;cursor:pointer;touch-action:auto;-webkit-user-select:auto;user-select:auto}
+.csel option{background:#1e2d4a;color:#e2e8f0}
+.cres{background:#091f38;border-radius:10px;padding:12px 14px;flex:1}
+.cres .rv{color:#e2e8f0;font-size:26px;font-weight:300;word-break:break-all}
+.cres .rl{color:#4a7aaa;font-size:12px;margin-top:2px}
+.sbar{width:100%;background:#1e2d4a;border:1px solid #2a4a6a;border-radius:10px;padding:9px 12px;color:#e2e8f0;font-size:14px;outline:none;-webkit-user-select:text;user-select:text;touch-action:auto}
+.sbar:focus{border-color:#3b82f6}
+.rinfo{color:#3a6a9a;font-size:11px;text-align:center}
+.ldg{color:#4a7aaa;text-align:center;padding:24px;font-size:14px}
+.errmsg{color:#fca5a5;text-align:center;padding:10px;font-size:13px;background:#3b0d1a;border-radius:10px}
 
-    .display .history {
-      color: rgba(255,255,255,0.38);
-      font-size: 13px;
-      word-break: break-all;
-      text-align: right;
-      min-height: 18px;
-      width: 100%;
-    }
-
-    .display .expression {
-      color: rgba(255,255,255,0.55);
-      font-size: 15px;
-      word-break: break-all;
-      text-align: right;
-      min-height: 20px;
-      width: 100%;
-    }
-
-    .display .value {
-      color: #e2e8f0;
-      font-size: 48px;
-      font-weight: 300;
-      word-break: break-all;
-      text-align: right;
-      line-height: 1.1;
-      width: 100%;
-      transition: font-size 0.08s ease;
-    }
-    .display .value.md  { font-size: 36px; }
-    .display .value.sm  { font-size: 28px; }
-    .display .value.xs  { font-size: 22px; }
-
-    /* ── Button grid ── */
-    .buttons {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      flex-shrink: 0;
-    }
-
-    /* ── Base button ── */
-    button {
-      border: none;
-      border-radius: 18px;
-      /* min 48px touch target per Material / Android guidelines */
-      min-height: 72px;
-      font-size: 20px;
-      font-weight: 500;
-      cursor: pointer;
-      position: relative;
-      overflow: hidden;
-      outline: none;
-      transition: transform 90ms, filter 90ms;
-      /* Ripple base */
-      isolation: isolate;
-    }
-
-    button::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: rgba(255,255,255,0);
-      transition: background 180ms;
-      border-radius: inherit;
-      pointer-events: none;
-    }
-
-    button:active { transform: scale(0.91); filter: brightness(1.25); }
-    button:active::after { background: rgba(255,255,255,0.12); }
-
-    /* ── Colour variants ── */
-    .btn-number {
-      background: #1e2d4a;
-      color: #e2e8f0;
-      box-shadow: 0 3px 8px rgba(0,0,0,0.3);
-    }
-
-    .btn-operator {
-      background: #0f3460;
-      color: #7dd3fc;
-      font-size: 22px;
-      box-shadow: 0 3px 8px rgba(0,0,0,0.3);
-    }
-
-    .btn-function {
-      background: #1b3352;
-      color: #93c5fd;
-      font-size: 17px;
-      box-shadow: 0 3px 8px rgba(0,0,0,0.3);
-    }
-
-    .btn-equals {
-      background: linear-gradient(145deg, #3b82f6, #1d4ed8);
-      color: #fff;
-      box-shadow: 0 4px 16px rgba(59,130,246,0.5);
-      grid-column: span 2;
-    }
-
-    .btn-clear {
-      background: #4c1d2b;
-      color: #fca5a5;
-      box-shadow: 0 3px 8px rgba(0,0,0,0.3);
-    }
-
-    .btn-delete {
-      background: #3b2a1a;
-      color: #fcd34d;
-      font-size: 22px;
-      box-shadow: 0 3px 8px rgba(0,0,0,0.3);
-    }
-
-    .btn-zero { grid-column: span 2; }
-
-    /* ── Safe-area insets (notch / navigation bar) ── */
-    @supports (padding: env(safe-area-inset-bottom)) {
-      body {
-        padding-bottom: env(safe-area-inset-bottom);
-        padding-top: env(safe-area-inset-top);
-      }
-    }
-
-    /* ── Landscape: shrink a little ── */
-    @media (max-height: 500px) {
-      .calculator { height: 100dvh; border-radius: 0; padding: 8px 12px 10px; gap: 6px; }
-      .display { min-height: 70px; max-height: 90px; padding: 10px 14px 8px; }
-      .display .value { font-size: 32px; }
-      button { min-height: 52px; font-size: 17px; border-radius: 12px; }
-      .buttons { gap: 7px; }
-    }
-  </style>
+@supports (padding:env(safe-area-inset-bottom)){
+  .app{padding-bottom:env(safe-area-inset-bottom);padding-top:env(safe-area-inset-top)}
+}
+@media (max-height:520px){
+  .cw{padding:6px 10px 10px;gap:6px}
+  button{min-height:50px;font-size:16px}
+  .g6 button{min-height:42px;font-size:12px}
+  .dsp{min-height:80px}
+  .dsp .vl{font-size:36px}
+}
+</style>
 </head>
 <body>
-  <div id="root"></div>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useCallback,useMemo}=React;
 
-  <script type="text/babel">
-    const { useState, useEffect, useCallback, useRef } = React;
+/* ── Length (base: meter) ── */
+const LEN={
+  m:{n:'Meter',f:1},km:{n:'Kilometer',f:1000},cm:{n:'Centimeter',f:.01},
+  mm:{n:'Millimeter',f:.001},'μm':{n:'Micrometer',f:1e-6},nm:{n:'Nanometer',f:1e-9},
+  mi:{n:'Mile',f:1609.344},yd:{n:'Yard',f:.9144},ft:{n:'Foot',f:.3048},
+  in:{n:'Inch',f:.0254},nmi:{n:'Nautical Mile',f:1852},
+  au:{n:'Astronomical Unit',f:1.496e11},ly:{n:'Light Year',f:9.461e15}
+};
+/* ── Area (base: m²) ── */
+const AREA={
+  'm²':{n:'Sq. Meter',f:1},'km²':{n:'Sq. Kilometer',f:1e6},
+  'cm²':{n:'Sq. Centimeter',f:1e-4},'mm²':{n:'Sq. Millimeter',f:1e-6},
+  'mi²':{n:'Sq. Mile',f:2589988.11},'yd²':{n:'Sq. Yard',f:.836127},
+  'ft²':{n:'Sq. Foot',f:.092903},'in²':{n:'Sq. Inch',f:6.4516e-4},
+  ha:{n:'Hectare',f:1e4},ac:{n:'Acre',f:4046.856}
+};
+/* ── Currency names ── */
+const CN={
+  USD:'US Dollar',EUR:'Euro',GBP:'British Pound',JPY:'Japanese Yen',
+  CNY:'Chinese Yuan',INR:'Indian Rupee',CAD:'Canadian Dollar',
+  AUD:'Australian Dollar',CHF:'Swiss Franc',HKD:'Hong Kong Dollar',
+  SGD:'Singapore Dollar',KRW:'South Korean Won',MXN:'Mexican Peso',
+  BRL:'Brazilian Real',SEK:'Swedish Krona',NOK:'Norwegian Krone',
+  DKK:'Danish Krone',NZD:'New Zealand Dollar',ZAR:'South African Rand',
+  RUB:'Russian Ruble',TRY:'Turkish Lira',SAR:'Saudi Riyal',
+  AED:'UAE Dirham',QAR:'Qatari Riyal',KWD:'Kuwaiti Dinar',
+  BHD:'Bahraini Dinar',OMR:'Omani Rial',JOD:'Jordanian Dinar',
+  EGP:'Egyptian Pound',NGN:'Nigerian Naira',GHS:'Ghanaian Cedi',
+  KES:'Kenyan Shilling',UGX:'Ugandan Shilling',TZS:'Tanzanian Shilling',
+  MAD:'Moroccan Dirham',TND:'Tunisian Dinar',DZD:'Algerian Dinar',
+  ETB:'Ethiopian Birr',ZMW:'Zambian Kwacha',RWF:'Rwandan Franc',
+  XOF:'CFA Franc BCEAO',XAF:'CFA Franc BEAC',ZWL:'Zimbabwean Dollar',
+  PKR:'Pakistani Rupee',BDT:'Bangladeshi Taka',LKR:'Sri Lankan Rupee',
+  NPR:'Nepalese Rupee',MMK:'Myanmar Kyat',THB:'Thai Baht',
+  VND:'Vietnamese Dong',IDR:'Indonesian Rupiah',MYR:'Malaysian Ringgit',
+  PHP:'Philippine Peso',TWD:'Taiwan Dollar',ILS:'Israeli Shekel',
+  IRR:'Iranian Rial',IQD:'Iraqi Dinar',AFN:'Afghan Afghani',
+  UZS:'Uzbekistan Som',KZT:'Kazakhstani Tenge',GEL:'Georgian Lari',
+  AMD:'Armenian Dram',AZN:'Azerbaijani Manat',UAH:'Ukrainian Hryvnia',
+  PLN:'Polish Zloty',CZK:'Czech Koruna',HUF:'Hungarian Forint',
+  RON:'Romanian Leu',BGN:'Bulgarian Lev',ISK:'Icelandic Króna',
+  RSD:'Serbian Dinar',ALL:'Albanian Lek',MDL:'Moldovan Leu',
+  BYN:'Belarusian Ruble',ARS:'Argentine Peso',CLP:'Chilean Peso',
+  COP:'Colombian Peso',PEN:'Peruvian Sol',BOB:'Bolivian Boliviano',
+  PYG:'Paraguayan Guarani',UYU:'Uruguayan Peso',GTQ:'Guatemalan Quetzal',
+  HNL:'Honduran Lempira',CRC:'Costa Rican Colón',DOP:'Dominican Peso',
+  JMD:'Jamaican Dollar',TTD:'Trinidad Dollar',BBD:'Barbadian Dollar',
+  MNT:'Mongolian Tögrög',KHR:'Cambodian Riel',LAK:'Lao Kip',
+  BTN:'Bhutanese Ngultrum',MVR:'Maldivian Rufiyaa',MUR:'Mauritian Rupee',
+  SCR:'Seychellois Rupee',MZN:'Mozambican Metical',AOA:'Angolan Kwanza',
+  FJD:'Fijian Dollar',PGK:'Papua New Guinean Kina',WST:'Samoan Tala',
+  TOP:'Tongan Paʻanga',SBD:'Solomon Islands Dollar',VUV:'Vanuatu Vatu',
+  XPF:'CFP Franc',BWP:'Botswana Pula',NAD:'Namibian Dollar',
+  SZL:'Swazi Lilangeni',LSL:'Lesotho Loti',MWK:'Malawian Kwacha',
+  GMD:'Gambian Dalasi',SLL:'Sierra Leonean Leone',GNF:'Guinean Franc',
+  LRD:'Liberian Dollar',SOS:'Somali Shilling',SDG:'Sudanese Pound',
+  SSP:'South Sudanese Pound',DJF:'Djiboutian Franc',ERN:'Eritrean Nakfa',
+  KMF:'Comorian Franc',MGA:'Malagasy Ariary',MRU:'Mauritanian Ouguiya',
+  STN:'São Tomé Dobra',CVE:'Cape Verdean Escudo',
+};
 
-    /* ─── Button layout ─── */
-    const BUTTONS = [
-      { label: 'AC',  type: 'clear' },
-      { label: '±',   type: 'fn',  action: 'negate' },
-      { label: '%',   type: 'fn',  action: 'percent' },
-      { label: '÷',   type: 'op',  value: '/' },
-      { label: '7',   type: 'num' },
-      { label: '8',   type: 'num' },
-      { label: '9',   type: 'num' },
-      { label: '×',   type: 'op',  value: '*' },
-      { label: '4',   type: 'num' },
-      { label: '5',   type: 'num' },
-      { label: '6',   type: 'num' },
-      { label: '−',   type: 'op',  value: '-' },
-      { label: '1',   type: 'num' },
-      { label: '2',   type: 'num' },
-      { label: '3',   type: 'num' },
-      { label: '+',   type: 'op',  value: '+' },
-      { label: '0',   type: 'num', wide: true },
-      { label: '.',   type: 'dec' },
-      { label: '=',   type: 'eq' },
-    ];
+/* ── Helpers ── */
+function opL(op){return op==='*'?'×':op==='/'?'÷':op==='-'?'−':'+';}
+function calc(a,op,b){
+  let r=op==='+'?a+b:op==='-'?a-b:op==='*'?a*b:b===0?NaN:a/b;
+  if(!isFinite(r))return 'Error';
+  return parseFloat(r.toPrecision(12)).toString();
+}
+function fmt(v){
+  if(!v||v==='Error')return v;
+  const n=parseFloat(v);if(isNaN(n))return v;
+  if(Math.abs(n)>=1e13||(n!==0&&Math.abs(n)<1e-9))return n.toExponential(5);
+  return v;
+}
 
-    /* ─── Safe eval ─── */
-    function safeEval(a, op, b) {
-      let result;
-      switch (op) {
-        case '+': result = a + b; break;
-        case '-': result = a - b; break;
-        case '*': result = a * b; break;
-        case '/': result = b === 0 ? NaN : a / b; break;
-        default:  return 'Error';
-      }
-      if (!isFinite(result)) return b === 0 && op === '/' ? 'Can\'t ÷ 0' : 'Error';
-      const s = parseFloat(result.toPrecision(12)).toString();
-      return s;
-    }
+/* ════════════════════════════════
+   STANDARD CALCULATOR
+════════════════════════════════ */
+function StdCalc(){
+  const [disp,setD]=useState('0');
+  const [expr,setE]=useState('');
+  const [hist,setH]=useState('');
+  const [opnd,setOpnd]=useState(null);
+  const [optr,setOptr]=useState(null);
+  const [wait,setWait]=useState(false);
+  const [done,setDone]=useState(false);
 
-    function fmtDisplay(val) {
-      if (typeof val !== 'string' || val === 'Error' || val === "Can't ÷ 0") return val;
-      const n = parseFloat(val);
-      if (isNaN(n)) return val;
-      if (Math.abs(n) >= 1e13 || (n !== 0 && Math.abs(n) < 1e-7))
-        return n.toExponential(5);
-      return val;
-    }
+  const d=fmt(disp);
+  const sz=d.length>14?'xs':d.length>11?'sm':d.length>8?'md':'';
 
-    function opLabel(op) {
-      return op === '*' ? '×' : op === '/' ? '÷' : op === '-' ? '−' : '+';
-    }
+  const num=useCallback(k=>{
+    setD(p=>{if(wait){setWait(false);setDone(false);return k;}
+      setDone(false);return p==='0'?k:p.length<15?p+k:p;});
+  },[wait]);
+  const dot=useCallback(()=>{if(wait){setD('0.');setWait(false);return;}setD(p=>p.includes('.')?p:p+'.');
+  },[wait]);
+  const op=useCallback(o=>{
+    const c=parseFloat(disp);
+    if(opnd!==null&&!wait){const r=calc(opnd,optr,c);setD(r);setH('');setE(`${r} ${opL(o)}`);setOpnd(parseFloat(r));}
+    else{setE(`${disp} ${opL(o)}`);setOpnd(c);}
+    setOptr(o);setWait(true);setDone(false);
+  },[disp,opnd,optr,wait]);
+  const eq=useCallback(()=>{
+    if(optr===null)return;
+    const r=calc(opnd,optr,parseFloat(disp));
+    setH(`${opnd} ${opL(optr)} ${parseFloat(disp)} =`);
+    setE('');setD(r);setOpnd(null);setOptr(null);setWait(true);setDone(true);
+  },[optr,opnd,disp]);
+  const clr=useCallback(()=>{setD('0');setE('');setH('');setOpnd(null);setOptr(null);setWait(false);setDone(false);},[]);
+  const del=useCallback(()=>{if(wait||done){clr();return;}setD(p=>p.length>1?p.slice(0,-1):'0');},[wait,done,clr]);
+  const neg=useCallback(()=>setD(p=>{const n=parseFloat(p);return isNaN(n)||n===0?p:String(-n);}),[]);
+  const pct=useCallback(()=>setD(p=>{const n=parseFloat(p);return isNaN(n)?p:String(n/100);}),[]);
 
-    /* ─── App ─── */
-    function App() {
-      const [display,  setDisplay]  = useState('0');
-      const [expr,     setExpr]     = useState('');
-      const [history,  setHistory]  = useState('');
-      const [operand,  setOperand]  = useState(null);
-      const [operator, setOperator] = useState(null);
-      const [waitNext, setWaitNext] = useState(false);
-      const [justEval, setJustEval] = useState(false);
+  useEffect(()=>{
+    const h=e=>{
+      if(e.key>='0'&&e.key<='9')num(e.key);
+      else if(e.key==='.')dot();
+      else if(e.key==='+')op('+');else if(e.key==='-')op('-');
+      else if(e.key==='*')op('*');
+      else if(e.key==='/'){e.preventDefault();op('/');}
+      else if(e.key==='Enter'||e.key==='=')eq();
+      else if(e.key==='Escape')clr();
+      else if(e.key==='Backspace')del();
+    };
+    window.addEventListener('keydown',h);return()=>window.removeEventListener('keydown',h);
+  },[num,dot,op,eq,clr,del]);
 
-      /* font size class */
-      const d = fmtDisplay(display);
-      const sizeClass = d.length > 14 ? 'xs' : d.length > 11 ? 'sm' : d.length > 8 ? 'md' : '';
+  const BTNS=[
+    {l:'AC',t:'c'},{l:'±',t:'f',a:'n'},{l:'%',t:'f',a:'p'},{l:'÷',t:'o',v:'/'},
+    {l:'7',t:'n'},{l:'8',t:'n'},{l:'9',t:'n'},{l:'×',t:'o',v:'*'},
+    {l:'4',t:'n'},{l:'5',t:'n'},{l:'6',t:'n'},{l:'−',t:'o',v:'-'},
+    {l:'1',t:'n'},{l:'2',t:'n'},{l:'3',t:'n'},{l:'+',t:'o',v:'+'},
+    {l:'0',t:'n',w:1},{l:'.',t:'d'},{l:'=',t:'e'},
+  ];
+  const go=b=>{
+    if(disp==='Error'){clr();if(b.t!=='n'&&b.t!=='d')return;}
+    if(b.t==='n')num(b.l);else if(b.t==='d')dot();else if(b.t==='o')op(b.v);
+    else if(b.t==='e')eq();else if(b.t==='c')disp!=='0'?del():clr();
+    else if(b.t==='f')b.a==='n'?neg():pct();
+  };
+  const isDel=b=>b.t==='c'&&disp!=='0';
+  const cls=b=>{
+    if(isDel(b))return'bd';
+    return{n:'bn',d:'bn',o:'bo',f:'bf',e:'be',c:'bc'}[b.t]||'bn';
+  };
+  return(
+    <div className="cw">
+      <div className="dsp">
+        <div className="hs">{hist}</div>
+        <div className="ex">{expr}</div>
+        <div className={`vl ${sz}`}>{d}</div>
+      </div>
+      <div className="g4">
+        {BTNS.map((b,i)=>(
+          <button key={i} className={`${cls(b)}${b.w?' w2':''}`}
+            onPointerDown={e=>{e.preventDefault();go(b);}}>
+            {isDel(b)?'⌫':b.l}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
-      /* ── actions ── */
-      const pressNum = useCallback((digit) => {
-        setDisplay(prev => {
-          if (waitNext) { setWaitNext(false); setJustEval(false); return digit; }
-          setJustEval(false);
-          if (prev === '0') return digit;
-          return prev.length < 15 ? prev + digit : prev;
-        });
-      }, [waitNext]);
+/* ════════════════════════════════
+   SCIENTIFIC CALCULATOR
+════════════════════════════════ */
+function SciCalc(){
+  const [expr,setExpr]=useState('');
+  const [res,setRes]=useState('');
+  const [deg,setDeg]=useState(true);
+  const [err,setErr]=useState(false);
 
-      const pressDec = useCallback(() => {
-        if (waitNext) { setDisplay('0.'); setWaitNext(false); return; }
-        setDisplay(d => d.includes('.') ? d : d + '.');
-      }, [waitNext]);
+  const ap=s=>{setExpr(e=>e+s);setErr(false);};
+  const bk=()=>setExpr(e=>e.slice(0,-1));
+  const clr=()=>{setExpr('');setRes('');setErr(false);};
 
-      const pressOp = useCallback((op) => {
-        const cur = parseFloat(display);
-        if (operand !== null && !waitNext) {
-          const res = safeEval(operand, operator, cur);
-          setDisplay(res);
-          setHistory('');
-          setExpr(`${res} ${opLabel(op)}`);
-          setOperand(parseFloat(res));
-        } else {
-          setExpr(`${display} ${opLabel(op)}`);
-          setOperand(cur);
-        }
-        setOperator(op);
-        setWaitNext(true);
-        setJustEval(false);
-      }, [display, operand, operator, waitNext]);
-
-      const pressEq = useCallback(() => {
-        if (operator === null) return;
-        const a = operand;
-        const b = parseFloat(display);
-        const res = safeEval(a, operator, b);
-        setHistory(`${a} ${opLabel(operator)} ${b} =`);
-        setExpr('');
-        setDisplay(res);
-        setOperand(null);
-        setOperator(null);
-        setWaitNext(true);
-        setJustEval(true);
-      }, [operator, operand, display]);
-
-      const pressClear = useCallback(() => {
-        setDisplay('0'); setExpr(''); setHistory('');
-        setOperand(null); setOperator(null);
-        setWaitNext(false); setJustEval(false);
-      }, []);
-
-      const pressDel = useCallback(() => {
-        if (waitNext || justEval) { pressClear(); return; }
-        setDisplay(d => d.length > 1 ? d.slice(0, -1) : '0');
-      }, [waitNext, justEval, pressClear]);
-
-      const pressNegate = useCallback(() => {
-        setDisplay(d => {
-          const n = parseFloat(d);
-          if (isNaN(n) || n === 0) return d;
-          return String(-n);
-        });
-      }, []);
-
-      const pressPercent = useCallback(() => {
-        setDisplay(d => {
-          const n = parseFloat(d);
-          if (isNaN(n)) return d;
-          return String(n / 100);
-        });
-      }, []);
-
-      /* ── keyboard ── */
-      useEffect(() => {
-        const h = (e) => {
-          if (e.key >= '0' && e.key <= '9') pressNum(e.key);
-          else if (e.key === '.')           pressDec();
-          else if (e.key === '+')           pressOp('+');
-          else if (e.key === '-')           pressOp('-');
-          else if (e.key === '*')           pressOp('*');
-          else if (e.key === '/') { e.preventDefault(); pressOp('/'); }
-          else if (e.key === 'Enter' || e.key === '=') pressEq();
-          else if (e.key === 'Escape')      pressClear();
-          else if (e.key === 'Backspace')   pressDel();
-          else if (e.key === '%')           pressPercent();
-        };
-        window.addEventListener('keydown', h);
-        return () => window.removeEventListener('keydown', h);
-      }, [pressNum, pressDec, pressOp, pressEq, pressClear, pressDel, pressPercent]);
-
-      /* ── button handler ── */
-      const handleBtn = (btn) => {
-        /* when display shows an error, any button resets first */
-        if (display === 'Error' || display === "Can't ÷ 0") { pressClear(); if (btn.type !== 'num' && btn.type !== 'dec') return; }
-        switch (btn.type) {
-          case 'num':   return pressNum(btn.label);
-          case 'dec':   return pressDec();
-          case 'op':    return pressOp(btn.value);
-          case 'eq':    return pressEq();
-          case 'clear': return display !== '0' ? pressDel() : pressClear();
-          case 'fn':    return btn.action === 'negate' ? pressNegate() : pressPercent();
-        }
+  const run=()=>{
+    if(!expr.trim())return;
+    try{
+      const toR=x=>deg?x*Math.PI/180:x;
+      const toD=x=>deg?x*180/Math.PI:x;
+      const scope={
+        sin:x=>Math.sin(toR(x)),cos:x=>Math.cos(toR(x)),tan:x=>Math.tan(toR(x)),
+        asin:x=>toD(Math.asin(x)),acos:x=>toD(Math.acos(x)),atan:x=>toD(Math.atan(x)),
+        sqrt:x=>Math.sqrt(x),cbrt:x=>Math.cbrt(x),abs:x=>Math.abs(x),
+        log:x=>Math.log10(x),ln:x=>Math.log(x),log2:x=>Math.log2(x),
+        fact:n=>{if(n<0||!Number.isInteger(n)||n>170)return NaN;let r=1;for(let i=2;i<=n;i++)r*=i;return r;},
+        pi:Math.PI,e:Math.E,
       };
+      const p=expr.replace(/(\d+(?:\.\d+)?)\s*!/g,(_,n)=>`fact(${n})`);
+      const val=math.evaluate(p,scope);
+      const s=typeof val==='number'
+        ?parseFloat(val.toPrecision(10)).toString()
+        :val.toString();
+      setRes(s);setExpr(s);setErr(false);
+    }catch{setRes('Error');setErr(true);}
+  };
 
-      /* ── render ── */
-      return (
-        <div className="calculator">
-          <div className="display">
-            <div className="history">{history}</div>
-            <div className="expression">{expr}</div>
-            <div className={`value ${sizeClass}`}>{d}</div>
-          </div>
+  const SB=[
+    {l:'sin',a:()=>ap('sin(')},{l:'cos',a:()=>ap('cos(')},{l:'tan',a:()=>ap('tan(')},
+    {l:'sin⁻¹',a:()=>ap('asin(')},{l:'cos⁻¹',a:()=>ap('acos(')},{l:'tan⁻¹',a:()=>ap('atan(')},
+    {l:'√',a:()=>ap('sqrt(')},{l:'x²',a:()=>ap('^2')},{l:'xʸ',a:()=>ap('^')},
+    {l:'log',a:()=>ap('log(')},{l:'ln',a:()=>ap('ln(')},{l:'n!',a:()=>ap('!')},
+    {l:'π',a:()=>ap('pi')},{l:'e',a:()=>ap('e')},{l:'(',a:()=>ap('(')},
+    {l:')',a:()=>ap(')')},
+    {l:deg?'DEG':'RAD',a:()=>setDeg(d=>!d),d:true},
+    {l:'⌫',a:bk,del:true},
+  ];
+  const NB=[
+    {l:'AC',t:'c'},{l:'±',t:'pm'},{l:'%',t:'pct'},{l:'÷',t:'o',v:'/'},
+    {l:'7',t:'n'},{l:'8',t:'n'},{l:'9',t:'n'},{l:'×',t:'o',v:'*'},
+    {l:'4',t:'n'},{l:'5',t:'n'},{l:'6',t:'n'},{l:'−',t:'o',v:'-'},
+    {l:'1',t:'n'},{l:'2',t:'n'},{l:'3',t:'n'},{l:'+',t:'o',v:'+'},
+    {l:'0',t:'n',w:1},{l:'.',t:'d'},{l:'=',t:'e'},
+  ];
+  const goN=b=>{
+    if(b.t==='n')ap(b.l);else if(b.t==='d')ap('.');
+    else if(b.t==='o')ap(b.v);else if(b.t==='e')run();
+    else if(b.t==='c')clr();
+    else if(b.t==='pm'){const n=parseFloat(expr);if(!isNaN(n))setExpr(String(-n));}
+    else if(b.t==='pct'){const n=parseFloat(expr);if(!isNaN(n))setExpr(String(n/100));}
+  };
+  const rsz=res.length>14?'sm':res.length>10?'md':'';
+  return(
+    <div className="cw" style={{gap:8}}>
+      <div className="sdsp">
+        <div className="mode">{deg?'DEG':'RAD'} MODE</div>
+        <div className="sxp">{expr||'0'}</div>
+        <div className={`srs ${rsz}`}>{err?'Error':res||''}</div>
+      </div>
+      <div className="g6">
+        {SB.map((b,i)=>(
+          <button key={i} className={b.del?'bd bs':b.d?'bs bdg':'bs'}
+            onPointerDown={e=>{e.preventDefault();b.a();}}>
+            {b.l}
+          </button>
+        ))}
+      </div>
+      <div className="g4">
+        {NB.map((b,i)=>{
+          const c=b.t==='n'||b.t==='d'?'bn':b.t==='o'?'bo':b.t==='pm'||b.t==='pct'?'bf':b.t==='e'?'be':'bc';
+          return(
+            <button key={i} className={`${c}${b.w?' w2':''}`}
+              onPointerDown={e=>{e.preventDefault();goN(b);}}>
+              {b.l}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
-          <div className="buttons">
-            {BUTTONS.map((btn, i) => {
-              /* AC ↔ ⌫ toggle */
-              const isDelMode = btn.type === 'clear' && display !== '0';
-              const label     = isDelMode ? '⌫' : btn.label;
-
-              let cls = '';
-              if (btn.type === 'num' || btn.type === 'dec') cls = 'btn-number';
-              if (btn.type === 'op')    cls = 'btn-operator';
-              if (btn.type === 'fn')    cls = 'btn-function';
-              if (btn.type === 'eq')    cls = 'btn-equals';
-              if (btn.type === 'clear') cls = isDelMode ? 'btn-delete' : 'btn-clear';
-
-              return (
-                <button
-                  key={i}
-                  className={`${cls}${btn.wide ? ' btn-zero' : ''}`}
-                  /* onPointerDown fires immediately — no 300ms lag on Android */
-                  onPointerDown={(e) => { e.preventDefault(); handleBtn(btn); }}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
+/* ════════════════════════════════
+   UNIT CONVERTER
+════════════════════════════════ */
+function UnitConv({units}){
+  const keys=Object.keys(units);
+  const [val,setVal]=useState('1');
+  const [from,setFrom]=useState(keys[0]);
+  const [to,setTo]=useState(keys[1]);
+  const result=useMemo(()=>{
+    const n=parseFloat(val);if(isNaN(n))return '';
+    const r=n*units[from].f/units[to].f;
+    if(!isFinite(r))return 'Error';
+    return parseFloat(r.toPrecision(10)).toString();
+  },[val,from,to,units]);
+  return(
+    <div className="ccard">
+      <div className="crow">
+        <input className="cinp" type="number" value={val} onChange={e=>setVal(e.target.value)} placeholder="Value"/>
+        <select className="csel" value={from} onChange={e=>setFrom(e.target.value)}>
+          {keys.map(k=><option key={k} value={k}>{units[k].n} ({k})</option>)}
+        </select>
+      </div>
+      <div style={{textAlign:'center',color:'#3a6a9a',fontSize:22,lineHeight:1}}>⇅</div>
+      <div className="crow">
+        <div className="cres">
+          <div className="rv">{result||'—'}</div>
+          <div className="rl">{units[to]?.n}</div>
         </div>
-      );
-    }
+        <select className="csel" value={to} onChange={e=>setTo(e.target.value)}>
+          {keys.map(k=><option key={k} value={k}>{units[k].n} ({k})</option>)}
+        </select>
+      </div>
+    </div>
+  );
+}
 
-    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+/* ════════════════════════════════
+   CURRENCY CONVERTER
+════════════════════════════════ */
+function CurrConv(){
+  const [rates,setRates]=useState(null);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState('');
+  const [val,setVal]=useState('1');
+  const [from,setFrom]=useState('USD');
+  const [to,setTo]=useState('EUR');
+  const [search,setSearch]=useState('');
+  const [updated,setUpdated]=useState('');
 
-    /* ── Register service worker for offline / installability ── */
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
-    }
-  </script>
+  useEffect(()=>{
+    fetch('https://open.er-api.com/v6/latest/USD')
+      .then(r=>{if(!r.ok)throw new Error();return r.json();})
+      .then(d=>{
+        if(d.result==='success'){setRates(d.rates);setUpdated(d.time_last_update_utc?.slice(0,16)||'');}
+        else setError('API returned an error. Try again later.');
+      })
+      .catch(()=>setError('Could not fetch rates. Check your internet connection.'))
+      .finally(()=>setLoading(false));
+  },[]);
+
+  const list=useMemo(()=>{
+    if(!rates)return[];
+    const q=search.toLowerCase();
+    return Object.keys(rates).sort().filter(c=>
+      !q||c.toLowerCase().includes(q)||(CN[c]||'').toLowerCase().includes(q)
+    );
+  },[rates,search]);
+
+  const result=useMemo(()=>{
+    if(!rates||!val)return '';
+    const n=parseFloat(val);if(isNaN(n))return '';
+    const r=n/rates[from]*rates[to];
+    return parseFloat(r.toPrecision(8)).toString();
+  },[rates,val,from,to]);
+
+  if(loading)return <div className="ldg">⏳ Fetching live exchange rates…</div>;
+  if(error)return <div className="errmsg">{error}</div>;
+
+  const lbl=c=>`${c}${CN[c]?' — '+CN[c]:''}`;
+  return(
+    <div style={{display:'flex',flexDirection:'column',gap:10}}>
+      <input className="sbar" placeholder="🔍 Search currency or country…"
+        value={search} onChange={e=>setSearch(e.target.value)}/>
+      <div className="ccard">
+        <div className="crow">
+          <input className="cinp" type="number" value={val}
+            onChange={e=>setVal(e.target.value)} placeholder="Amount"/>
+          <select className="csel" value={from} onChange={e=>setFrom(e.target.value)}>
+            {list.map(c=><option key={c} value={c}>{lbl(c)}</option>)}
+          </select>
+        </div>
+        <div style={{textAlign:'center',color:'#3a6a9a',fontSize:22,lineHeight:1}}>⇅</div>
+        <div className="crow">
+          <div className="cres">
+            <div className="rv">{result||'—'}</div>
+            <div className="rl">{to}{CN[to]?' — '+CN[to]:''}</div>
+          </div>
+          <select className="csel" value={to} onChange={e=>setTo(e.target.value)}>
+            {list.map(c=><option key={c} value={c}>{lbl(c)}</option>)}
+          </select>
+        </div>
+      </div>
+      {updated&&<div className="rinfo">Rates updated: {updated} UTC · Powered by open.er-api.com</div>}
+    </div>
+  );
+}
+
+function Converter(){
+  const [sub,setSub]=useState('length');
+  return(
+    <div className="cvw">
+      <div className="ctabs">
+        {['length','area','currency'].map(t=>(
+          <button key={t} className={`ctab${sub===t?' on':''}`}
+            onPointerDown={e=>{e.preventDefault();setSub(t);}}>
+            {t==='length'?'📏 Length':t==='area'?'📐 Area':'💱 Currency'}
+          </button>
+        ))}
+      </div>
+      {sub==='length'&&<UnitConv units={LEN}/>}
+      {sub==='area'&&<UnitConv units={AREA}/>}
+      {sub==='currency'&&<CurrConv/>}
+    </div>
+  );
+}
+
+/* ════════════════════════════════
+   ROOT APP
+════════════════════════════════ */
+function App(){
+  const [tab,setTab]=useState('calc');
+  const TABS=[{id:'calc',l:'CALCULATOR'},{id:'sci',l:'SCIENTIFIC'},{id:'conv',l:'CONVERTER'}];
+  return(
+    <div className="app">
+      <div className="tabs">
+        {TABS.map(t=>(
+          <div key={t.id} className={`tab${tab===t.id?' on':''}`}
+            onPointerDown={e=>{e.preventDefault();setTab(t.id);}}>
+            {t.l}
+          </div>
+        ))}
+      </div>
+      <div className="page">
+        {tab==='calc'&&<StdCalc/>}
+        {tab==='sci'&&<SciCalc/>}
+        {tab==='conv'&&<Converter/>}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
 </body>
 </html>
